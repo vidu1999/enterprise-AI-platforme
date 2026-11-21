@@ -121,3 +121,44 @@ export async function api(path: string, opts: RequestInit = {}, retried = false)
   }
   return data;
 }
+
+export async function askAiCopilot(payload: Record<string, any>): Promise<any> {
+  let token = getToken();
+  try {
+    let res = await fetch('/api/ai-bridge', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (res.status === 401) {
+      const fresh = await tryRefresh();
+      if (fresh) {
+        token = fresh;
+        res = await fetch('/api/ai-bridge', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        });
+      }
+    }
+
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch {
+    // Fall back to direct backend call if Next.js edge/bridge route isn't used
+  }
+
+  return api('/ai/ask', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+

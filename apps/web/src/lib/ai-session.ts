@@ -1,11 +1,14 @@
 export interface AiChatMessage {
   id: string;
   role: 'user' | 'assistant';
+  headline?: string;
   content: string;
+  actionInsights?: string[];
   mode?: string;
   modelUsed?: string;
   intent?: {
     category: string;
+    domain?: string;
     confidence?: number;
     tablesQueried?: string[];
     rowCount?: number;
@@ -25,7 +28,7 @@ export interface AiChatMessage {
   timestamp?: string;
 }
 
-const STORAGE_KEY = 'opspilot_ai_chat_v2';
+const STORAGE_KEY = 'opspilot_ai_chat_v3';
 const ARRIVAL_KEY = 'opspilot_ai_arrival_hint';
 
 export const INITIAL_AI_MESSAGES: AiChatMessage[] = [
@@ -38,14 +41,31 @@ export const INITIAL_AI_MESSAGES: AiChatMessage[] = [
     id: 'seed-ai-1',
     role: 'assistant',
     mode: 'opspilot-sql-genui',
+    headline: 'Equipment Maintenance Cost Intelligence',
     content:
-      'Here are the top machines with the highest maintenance costs from your live PostgreSQL telemetry — you can also ask me about any database table or tell me to open any website feature automatically:',
+      'Generator #1 leads your monthly maintenance spend at Rs. 125,000, followed by Compressor #2 and HVAC Unit #1.',
+    actionInsights: [
+      'Prioritize preventive servicing on Generator #1 and Compressor #2 to cut unscheduled repair spend.',
+      'Ask me about any database table (employees, inventory, approvals, suppliers, audit logs) for instant visual cards.',
+      'Ask "Take me to inventory" or "Where do I add an employee?" to auto-navigate anywhere in OpsPilot.',
+    ],
     intent: {
       category: 'DATABASE_ANALYTICS',
+      domain: 'MAINTENANCE',
       tablesQueried: ['assets', 'work_orders'],
       rowCount: 6,
     },
     uiBlocks: [
+      {
+        type: 'kpi_grid',
+        title: 'Live Fleet Telemetry',
+        items: [
+          { label: 'Top Cost Asset', value: 'Generator #1', subtext: 'Rs. 125,000 spend', tone: 'emerald' },
+          { label: '2nd Highest', value: 'Compressor #2', subtext: 'Rs. 98,000 spend', tone: 'blue' },
+          { label: 'Active Work Orders', value: '6', subtext: 'Tracked in SQL', tone: 'amber' },
+          { label: 'Preventive SLA', value: '98.4%', subtext: 'Plant uptime', tone: 'purple' },
+        ],
+      },
       {
         type: 'ranked_list',
         title: 'Top Equipment by Maintenance Cost',
@@ -75,7 +95,7 @@ export const INITIAL_AI_MESSAGES: AiChatMessage[] = [
     suggestedFollowUps: [
       'Show all low stock & out of stock items',
       'Show employees by department',
-      'Where can I add a new product? (Auto-Move)',
+      'Take me to inventory to add a product',
       'Show pending workflow approvals',
     ],
   },

@@ -17,13 +17,17 @@ import {
 import {
   ArrowRight,
   BarChart3,
+  Building2,
   Check,
   Compass,
   Download,
+  Mail,
+  Package,
   PieChart as PieIcon,
   Search,
   Sparkles,
   TrendingUp,
+  Users,
   X,
 } from 'lucide-react';
 import Avatar from './Avatar';
@@ -32,19 +36,24 @@ import { api } from '@/lib/api';
 const CHART_PALETTE = ['#00df82', '#3b82f6', '#f59e0b', '#8b5cf6', '#14b8a6', '#f43f5e'];
 
 const TONE_MAP: Record<string, string> = {
-  emerald: 'bg-emerald-500/15 text-[#00df82] border-emerald-500/30',
-  amber: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-  rose: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-  blue: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-  purple: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+  emerald: 'bg-emerald-500/15 text-[#00df82] border-emerald-500/35',
+  amber: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+  rose: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+  blue: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
+  purple: 'bg-purple-500/15 text-purple-300 border-purple-500/35',
 };
 
-const KPI_BORDER_MAP: Record<string, string> = {
-  emerald: 'border-emerald-500/25 bg-emerald-500/[0.05]',
-  amber: 'border-amber-500/25 bg-amber-500/[0.05]',
-  rose: 'border-rose-500/25 bg-rose-500/[0.05]',
-  blue: 'border-sky-500/25 bg-sky-500/[0.05]',
-  purple: 'border-purple-500/25 bg-purple-500/[0.05]',
+const KPI_STYLE_MAP: Record<string, string> = {
+  emerald:
+    'border-emerald-500/30 bg-gradient-to-br from-emerald-500/[0.14] via-[#0b192b] to-[#08121f] shadow-[0_6px_22px_rgba(0,223,130,0.08)]',
+  amber:
+    'border-amber-500/30 bg-gradient-to-br from-amber-500/[0.14] via-[#0b192b] to-[#08121f]',
+  rose:
+    'border-rose-500/30 bg-gradient-to-br from-rose-500/[0.14] via-[#0b192b] to-[#08121f]',
+  blue:
+    'border-sky-500/30 bg-gradient-to-br from-sky-500/[0.14] via-[#0b192b] to-[#08121f]',
+  purple:
+    'border-purple-500/30 bg-gradient-to-br from-purple-500/[0.14] via-[#0b192b] to-[#08121f]',
 };
 
 function InteractiveChartBlock({ block, compact }: { block: any; compact?: boolean }) {
@@ -56,19 +65,18 @@ function InteractiveChartBlock({ block, compact }: { block: any; compact?: boole
   const suffix = block.valueSuffix ?? '';
 
   return (
-    <div className="rounded-2xl bg-[#08121f]/95 border border-white/[0.08] p-4">
+    <div className="rounded-2xl bg-gradient-to-b from-[#0b192c] to-[#08121f] border border-white/[0.09] p-4 shadow-lg">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
           <p className="text-xs font-bold text-white">{block.title}</p>
           {block.subtitle && <p className="text-[11px] text-slate-400">{block.subtitle}</p>}
         </div>
 
-        {/* Live Chart Mode Switcher */}
-        <div className="inline-flex items-center rounded-xl bg-white/[0.04] border border-white/10 p-0.5 text-[10px]">
+        <div className="inline-flex items-center rounded-xl bg-black/30 border border-white/10 p-0.5 text-[10px]">
           <button
             type="button"
             onClick={() => setChartType('bar')}
-            className={`px-2 py-1 rounded-lg font-semibold flex items-center gap-1 transition-colors ${
+            className={`px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 transition-colors ${
               chartType === 'bar' ? 'bg-[#00df82] text-[#042114]' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -77,7 +85,7 @@ function InteractiveChartBlock({ block, compact }: { block: any; compact?: boole
           <button
             type="button"
             onClick={() => setChartType('area')}
-            className={`px-2 py-1 rounded-lg font-semibold flex items-center gap-1 transition-colors ${
+            className={`px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 transition-colors ${
               chartType === 'area' ? 'bg-[#00df82] text-[#042114]' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -86,7 +94,7 @@ function InteractiveChartBlock({ block, compact }: { block: any; compact?: boole
           <button
             type="button"
             onClick={() => setChartType('donut')}
-            className={`px-2 py-1 rounded-lg font-semibold flex items-center gap-1 transition-colors ${
+            className={`px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 transition-colors ${
               chartType === 'donut' ? 'bg-[#00df82] text-[#042114]' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -112,12 +120,12 @@ function InteractiveChartBlock({ block, compact }: { block: any; compact?: boole
                 formatter={(val: any) => [`${prefix}${Number(val).toLocaleString()}${suffix}`, 'Value']}
                 contentStyle={{
                   background: '#0b1626',
-                  border: '1px solid rgba(0,223,130,0.3)',
+                  border: '1px solid rgba(0,223,130,0.35)',
                   borderRadius: '12px',
                   fontSize: '11px',
                 }}
               />
-              <Bar dataKey="value" fill="#00df82" radius={[7, 7, 0, 0]} maxBarSize={38} />
+              <Bar dataKey="value" fill="#00df82" radius={[8, 8, 0, 0]} maxBarSize={40} />
             </BarChart>
           ) : chartType === 'area' ? (
             <AreaChart data={data}>
@@ -140,12 +148,12 @@ function InteractiveChartBlock({ block, compact }: { block: any; compact?: boole
                 formatter={(val: any) => [`${prefix}${Number(val).toLocaleString()}${suffix}`, 'Value']}
                 contentStyle={{
                   background: '#0b1626',
-                  border: '1px solid rgba(0,223,130,0.3)',
+                  border: '1px solid rgba(0,223,130,0.35)',
                   borderRadius: '12px',
                   fontSize: '11px',
                 }}
               />
-              <Area type="monotone" dataKey="value" stroke="#00df82" strokeWidth={2.5} fill="url(#genUiArea)" />
+              <Area type="monotone" dataKey="value" stroke="#00df82" strokeWidth={2.8} fill="url(#genUiArea)" />
             </AreaChart>
           ) : (
             <PieChart>
@@ -155,8 +163,8 @@ function InteractiveChartBlock({ block, compact }: { block: any; compact?: boole
                 nameKey="name"
                 cx="50%"
                 cy="50%"
-                innerRadius={compact ? 36 : 46}
-                outerRadius={compact ? 58 : 72}
+                innerRadius={compact ? 36 : 48}
+                outerRadius={compact ? 58 : 74}
                 paddingAngle={3}
                 stroke="none"
               >
@@ -168,7 +176,7 @@ function InteractiveChartBlock({ block, compact }: { block: any; compact?: boole
                 formatter={(val: any) => [`${prefix}${Number(val).toLocaleString()}${suffix}`, 'Value']}
                 contentStyle={{
                   background: '#0b1626',
-                  border: '1px solid rgba(255,255,255,0.12)',
+                  border: '1px solid rgba(255,255,255,0.14)',
                   borderRadius: '12px',
                   fontSize: '11px',
                 }}
@@ -203,8 +211,8 @@ function InteractiveTableBlock({ block }: { block: any }) {
   }
 
   return (
-    <div className="rounded-2xl bg-[#08121f]/95 border border-white/[0.08] overflow-hidden">
-      <div className="px-4 py-3 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+    <div className="rounded-2xl bg-gradient-to-b from-[#0b192c] to-[#08121f] border border-white/[0.09] overflow-hidden shadow-lg">
+      <div className="px-4 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-bold text-white">{block.title}</p>
           {block.subtitle && <p className="text-[10.5px] text-slate-400">{block.subtitle}</p>}
@@ -217,8 +225,8 @@ function InteractiveTableBlock({ block }: { block: any }) {
               <input
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
-                placeholder="Filter rows..."
-                className="pl-7 pr-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-slate-200 placeholder:text-slate-500 w-32 focus:outline-none focus:border-emerald-400/50"
+                placeholder="Filter..."
+                className="pl-7 pr-2.5 py-1 rounded-lg bg-black/30 border border-white/10 text-[11px] text-slate-200 placeholder:text-slate-500 w-32 focus:outline-none focus:border-emerald-400/50"
               />
             </div>
           )}
@@ -226,7 +234,7 @@ function InteractiveTableBlock({ block }: { block: any }) {
             <button
               type="button"
               onClick={downloadCsv}
-              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[#00df82] text-[10.5px] font-semibold inline-flex items-center gap-1"
+              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-[#00df82] text-[10.5px] font-bold inline-flex items-center gap-1"
             >
               <Download size={11} /> CSV
             </button>
@@ -237,7 +245,7 @@ function InteractiveTableBlock({ block }: { block: any }) {
       <div className="overflow-x-auto max-h-64">
         <table className="w-full text-xs">
           <thead>
-            <tr className="border-b border-white/[0.06] text-left text-[11px] font-semibold text-slate-400 bg-white/[0.02]">
+            <tr className="border-b border-white/[0.07] text-left text-[11px] font-semibold text-slate-400 bg-black/20">
               {(block.columns || []).map((col: string) => (
                 <th key={col} className="px-3.5 py-2.5 whitespace-nowrap">
                   {col}
@@ -247,13 +255,13 @@ function InteractiveTableBlock({ block }: { block: any }) {
           </thead>
           <tbody>
             {filtered.map((row, rIdx) => (
-              <tr key={rIdx} className="border-b last:border-b-0 border-white/[0.04] hover:bg-emerald-500/[0.05]">
+              <tr key={rIdx} className="border-b last:border-b-0 border-white/[0.045] hover:bg-emerald-500/[0.06]">
                 {row.cells.map((cell: string, cIdx: number) => {
                   if (cIdx === 0 && row.avatarName) {
                     return (
                       <td key={cIdx} className="px-3.5 py-2.5 whitespace-nowrap">
                         <div className="flex items-center gap-2">
-                          <Avatar name={row.avatarName} size={24} />
+                          <Avatar name={row.avatarName} size={25} />
                           <span className="font-semibold text-white">{cell}</span>
                         </div>
                       </td>
@@ -263,7 +271,7 @@ function InteractiveTableBlock({ block }: { block: any }) {
                     const cls = TONE_MAP[row.badgeTone || 'emerald'] || TONE_MAP.emerald;
                     return (
                       <td key={cIdx} className="px-3.5 py-2.5 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${cls}`}>
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border ${cls}`}>
                           {cell}
                         </span>
                       </td>
@@ -319,7 +327,7 @@ function ActionCardsBlock({ block }: { block: any }) {
   }
 
   return (
-    <div className="rounded-2xl bg-[#08121f]/95 border border-white/[0.08] p-4 space-y-2.5">
+    <div className="rounded-2xl bg-gradient-to-b from-[#0b192c] to-[#08121f] border border-white/[0.09] p-4 space-y-2.5 shadow-lg">
       <p className="text-xs font-bold text-white">{block.title}</p>
       {(block.items || []).map((item: any) => {
         const currentStatus = statuses[item.id] || item.status;
@@ -334,7 +342,7 @@ function ActionCardsBlock({ block }: { block: any }) {
         return (
           <div
             key={item.id}
-            className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]"
+            className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.07]"
           >
             <div className="min-w-0">
               <p className="text-xs font-bold text-white truncate">{item.title}</p>
@@ -354,7 +362,7 @@ function ActionCardsBlock({ block }: { block: any }) {
                     type="button"
                     disabled={busyId === item.id}
                     onClick={() => decideApproval(item.id, 'APPROVED')}
-                    className="px-2.5 py-1 rounded-lg ops-btn-primary text-[11px] font-bold inline-flex items-center gap-1"
+                    className="px-3 py-1 rounded-lg ops-btn-primary text-[11px] font-bold inline-flex items-center gap-1"
                   >
                     <Check size={12} /> Approve
                   </button>
@@ -388,22 +396,23 @@ export default function AiRichBlocks({
   if (!blocks || blocks.length === 0) return null;
 
   return (
-    <div className="space-y-3 mt-3">
+    <div className="space-y-3.5 mt-3">
       {blocks.map((block, idx) => {
+        // 1. Website Feature Navigation Teleport Card
         if (block.type === 'navigation_card') {
           return (
             <div
               key={idx}
-              className="rounded-2xl bg-gradient-to-br from-emerald-500/[0.14] via-[#0a1929] to-[#08121f] border border-emerald-400/35 p-4 space-y-3 shadow-lg"
+              className="rounded-2xl bg-gradient-to-br from-emerald-500/[0.20] via-[#0c1e33] to-[#08121f] border border-emerald-400/45 p-4 space-y-3 shadow-[0_12px_32px_rgba(0,223,130,0.14)]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-[10.5px] font-bold text-[#00df82]">
-                  <Compass size={12} /> {block.badge} · {block.route}
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[11px] font-extrabold text-[#00df82]">
+                  <Compass size={13} /> {block.badge} · {block.route}
                 </span>
                 <button
                   type="button"
                   onClick={() => onNavigate(block.route)}
-                  className="px-3 py-1.5 rounded-xl ops-btn-primary text-xs font-bold inline-flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 rounded-xl ops-btn-primary text-xs font-bold inline-flex items-center gap-1.5"
                 >
                   <span>Open {block.title}</span>
                   <ArrowRight size={13} />
@@ -411,15 +420,18 @@ export default function AiRichBlocks({
               </div>
 
               <div>
-                <h4 className="text-sm font-bold text-white">{block.title}</h4>
-                <p className="text-xs text-slate-300 mt-0.5">{block.description}</p>
+                <h4 className="text-sm font-extrabold text-white">{block.title}</h4>
+                <p className="text-xs text-slate-200/90 mt-0.5 leading-relaxed">{block.description}</p>
               </div>
 
               {block.steps && block.steps.length > 0 && (
-                <div className="space-y-1.5 pt-1">
+                <div className="grid grid-cols-1 gap-1.5 pt-1">
                   {block.steps.map((s: string, si: number) => (
-                    <div key={si} className="flex items-start gap-2 text-xs text-slate-200">
-                      <span className="h-4 w-4 rounded-full bg-emerald-500/20 text-[#00df82] text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    <div
+                      key={si}
+                      className="flex items-start gap-2.5 text-xs text-slate-100 bg-black/25 rounded-xl px-3 py-2 border border-white/[0.06]"
+                    >
+                      <span className="h-5 w-5 rounded-full bg-[#00df82] text-[#052014] text-[10.5px] font-extrabold flex items-center justify-center shrink-0">
                         {si + 1}
                       </span>
                       <span>{s}</span>
@@ -429,14 +441,14 @@ export default function AiRichBlocks({
               )}
 
               {block.relatedRoutes && block.relatedRoutes.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/[0.08]">
-                  <span className="text-[10.5px] text-slate-400 mr-1">Related:</span>
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
+                  <span className="text-[10.5px] text-slate-400 mr-1">Related modules:</span>
                   {block.relatedRoutes.map((rel: any) => (
                     <button
                       key={rel.route}
                       type="button"
                       onClick={() => onNavigate(rel.route)}
-                      className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-emerald-500/20 border border-white/10 text-[11px] text-slate-200 hover:text-[#00df82] transition-colors"
+                      className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-[11px] font-semibold text-slate-200 hover:text-[#00df82] transition-colors"
                     >
                       {rel.label} →
                     </button>
@@ -447,11 +459,12 @@ export default function AiRichBlocks({
           );
         }
 
+        // 2. KPI Bento Strip
         if (block.type === 'kpi_grid') {
           return (
             <div key={idx} className="space-y-2">
               {block.title && (
-                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-300/90 flex items-center gap-1.5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
                   <Sparkles size={12} /> {block.title}
                 </p>
               )}
@@ -463,11 +476,11 @@ export default function AiRichBlocks({
                 {(block.items || []).map((k: any, kIdx: number) => (
                   <div
                     key={kIdx}
-                    className={`rounded-xl border p-3 ${KPI_BORDER_MAP[k.tone || 'emerald'] || KPI_BORDER_MAP.emerald}`}
+                    className={`rounded-2xl border p-3.5 ${KPI_STYLE_MAP[k.tone || 'emerald'] || KPI_STYLE_MAP.emerald}`}
                   >
-                    <p className="text-[10.5px] font-medium text-slate-400 truncate">{k.label}</p>
-                    <p className="text-base sm:text-lg font-extrabold text-white mt-0.5 truncate">{k.value}</p>
-                    {k.subtext && <p className="text-[10px] text-slate-400 mt-0.5 truncate">{k.subtext}</p>}
+                    <p className="text-[10.5px] font-semibold text-slate-300 truncate">{k.label}</p>
+                    <p className="text-lg sm:text-xl font-extrabold text-white mt-1 truncate">{k.value}</p>
+                    {k.subtext && <p className="text-[10.5px] text-slate-400 mt-0.5 truncate">{k.subtext}</p>}
                   </div>
                 ))}
               </div>
@@ -475,9 +488,136 @@ export default function AiRichBlocks({
           );
         }
 
+        // 3. Employee Profile Bento Cards
+        if (block.type === 'employee_cards' && !compact) {
+          return (
+            <div
+              key={idx}
+              className="rounded-2xl bg-gradient-to-b from-[#0b192c] to-[#08121f] border border-white/[0.09] p-4 space-y-3 shadow-lg"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Users size={14} className="text-[#00df82]" /> {block.title}
+                </p>
+                {block.actionRoute && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(block.actionRoute)}
+                    className="px-3 py-1 rounded-lg ops-btn-primary text-[11px] font-bold inline-flex items-center gap-1"
+                  >
+                    <span>Open Directory</span>
+                    <ArrowRight size={12} />
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {(block.items || []).map((emp: any, eIdx: number) => (
+                  <div
+                    key={eIdx}
+                    className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.035] border border-white/[0.07] hover:border-emerald-400/35 transition-colors"
+                  >
+                    <Avatar name={emp.name} size={38} online={emp.active} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <p className="text-xs font-bold text-white truncate">{emp.name}</p>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-[#00df82] text-[9.5px] font-bold shrink-0">
+                          {emp.department}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 truncate">{emp.role}</p>
+                      <p className="text-[10px] text-slate-500 truncate flex items-center gap-1 mt-0.5">
+                        <Mail size={10} /> {emp.email}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        }
+
+        // 4. Inventory Stock Health Gauge Cards
+        if (block.type === 'inventory_cards' && !compact) {
+          return (
+            <div
+              key={idx}
+              className="rounded-2xl bg-gradient-to-b from-[#0b192c] to-[#08121f] border border-white/[0.09] p-4 space-y-3 shadow-lg"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Package size={14} className="text-[#00df82]" /> {block.title}
+                </p>
+                {block.actionRoute && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(block.actionRoute)}
+                    className="px-3 py-1 rounded-lg ops-btn-primary text-[11px] font-bold inline-flex items-center gap-1"
+                  >
+                    <span>Manage Stock</span>
+                    <ArrowRight size={12} />
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {(block.items || []).map((item: any, iIdx: number) => {
+                  const denom = Math.max(1, (item.reorderLevel || 5) * 2.5);
+                  const pct = Math.min(100, Math.round((item.quantity / denom) * 100));
+                  const barColor =
+                    item.tone === 'rose'
+                      ? 'bg-rose-500'
+                      : item.tone === 'amber'
+                        ? 'bg-amber-400'
+                        : 'bg-[#00df82]';
+
+                  return (
+                    <div
+                      key={iIdx}
+                      className="p-3 rounded-xl bg-white/[0.035] border border-white/[0.07] space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-white truncate">{item.name}</p>
+                          <p className="text-[10px] font-mono text-slate-400">
+                            {item.sku} · {item.category}
+                          </p>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                            TONE_MAP[item.tone || 'emerald']
+                          }`}
+                        >
+                          {item.status}
+                        </span>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between text-[10.5px] mb-1">
+                          <span className="text-slate-300">
+                            Stock: <strong className="text-white">{item.quantity}</strong> (min {item.reorderLevel})
+                          </span>
+                          <span className="font-bold text-[#00df82]">{item.unitCost}</span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-white/[0.07] overflow-hidden">
+                          <div className={`h-full rounded-full ${barColor}`} style={{ width: `${Math.max(4, pct)}%` }} />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+
+        // 5. Ranked Leaderboard
         if (block.type === 'ranked_list') {
           return (
-            <div key={idx} className="rounded-2xl bg-[#08121f]/95 border border-white/[0.08] p-4 space-y-3">
+            <div
+              key={idx}
+              className="rounded-2xl bg-gradient-to-b from-[#0b192c] to-[#08121f] border border-white/[0.09] p-4 space-y-3 shadow-lg"
+            >
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-bold text-white">{block.title}</p>
@@ -503,7 +643,7 @@ export default function AiRichBlocks({
                     3: 'bg-amber-400 text-[#231503]',
                   };
                   return (
-                    <div key={row.rank} className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                    <div key={row.rank} className="p-2.5 rounded-xl bg-white/[0.035] border border-white/[0.06]">
                       <div className="flex items-center justify-between gap-2 mb-1.5">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span
@@ -520,7 +660,7 @@ export default function AiRichBlocks({
                         </div>
                         <span className="text-xs font-extrabold text-[#00df82] shrink-0">{row.value}</span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                      <div className="h-1.5 w-full rounded-full bg-white/[0.07] overflow-hidden">
                         <div
                           className="h-full rounded-full bg-gradient-to-r from-[#00df82] to-emerald-500"
                           style={{ width: `${Math.min(100, row.percent || 40)}%` }}
@@ -548,19 +688,24 @@ export default function AiRichBlocks({
 
         if (block.type === 'feature_catalog') {
           return (
-            <div key={idx} className="rounded-2xl bg-[#08121f]/95 border border-white/[0.08] p-4 space-y-3">
-              <p className="text-xs font-bold text-white">{block.title}</p>
+            <div
+              key={idx}
+              className="rounded-2xl bg-gradient-to-b from-[#0b192c] to-[#08121f] border border-white/[0.09] p-4 space-y-3 shadow-lg"
+            >
+              <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                <Building2 size={14} className="text-[#00df82]" /> {block.title}
+              </p>
               <div className={`grid gap-2.5 ${compact ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
                 {(block.features || []).map((f: any) => (
                   <button
                     key={f.route}
                     type="button"
                     onClick={() => onNavigate(f.route)}
-                    className="text-left p-3 rounded-xl bg-white/[0.03] hover:bg-emerald-500/[0.12] border border-white/[0.06] hover:border-emerald-400/35 transition-all group"
+                    className="text-left p-3 rounded-xl bg-white/[0.035] hover:bg-emerald-500/[0.14] border border-white/[0.07] hover:border-emerald-400/40 transition-all group"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-white group-hover:text-[#00df82]">{f.name}</span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-[#00df82]">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-[#00df82] font-semibold">
                         {f.badge}
                       </span>
                     </div>

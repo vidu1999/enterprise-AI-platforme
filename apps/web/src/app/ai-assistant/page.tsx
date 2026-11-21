@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  CheckCircle2,
   Compass,
   Copy,
   Database,
@@ -20,7 +21,7 @@ import {
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import AiRichBlocks from '@/components/AiRichBlocks';
-import { api, getAiSettings, saveAiSettings } from '@/lib/api';
+import { api, askAiCopilot, getAiSettings, saveAiSettings } from '@/lib/api';
 import {
   AiChatMessage,
   clearAiMessages,
@@ -38,8 +39,9 @@ const DB_PROMPTS = [
 ];
 
 const NAV_PROMPTS = [
-  'Where can I add a new product to inventory?',
-  'Take me to Reports & Analytics page',
+  'Take me to inventory to add a new product',
+  'Open the employees page',
+  'Go to Reports & Analytics',
   'Where do I configure 2FA and company settings?',
   'What features does this website have?',
 ];
@@ -64,6 +66,7 @@ export default function AiAssistantPage() {
   const [openRouterKey, setOpenRouterKey] = useState('');
   const [openRouterModel, setOpenRouterModel] = useState('openrouter/auto');
   const [autoNavigate, setAutoNavigate] = useState(true);
+  const autoNavRef = useRef(true);
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [keySavedToast, setKeySavedToast] = useState('');
 
@@ -94,14 +97,25 @@ export default function AiAssistantPage() {
     setOpenRouterKey(s.openRouterKey);
     setOpenRouterModel(s.openRouterModel);
     setAutoNavigate(s.autoNavigate);
+    autoNavRef.current = s.autoNavigate;
 
     api('/ai/documents')
       .then(setDocs)
       .catch(() => undefined);
 
-    api('/ai/health')
-      .then(setServerAiHealth)
-      .catch(() => undefined);
+    Promise.all([
+      api('/ai/health').catch(() => ({} as any)),
+      fetch('/api/ai-bridge')
+        .then((r) => (r.ok ? r.json() : ({} as any)))
+        .catch(() => ({} as any)),
+    ]).then(([apiHealth, bridgeHealth]: [any, any]) => {
+      setServerAiHealth({
+        ...apiHealth,
+        openRouterConfigured: Boolean(
+          apiHealth?.openRouterConfigured || bridgeHealth?.vercelOpenRouterConfigured,
+        ),
+      });
+    });
 
     return () => {
       if (navTimerRef.current) clearTimeout(navTimerRef.current);
@@ -109,12 +123,20 @@ export default function AiAssistantPage() {
   }, []);
 
   useEffect(() => {
+    autoNavRef.current = autoNavigate;
+  }, [autoNavigate]);
+
+  useEffect(() => {
     if (chatScrollRef.current) {
       chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
     }
   }, [messages, loading]);
 
-  function executeNavigation(route: string, pageTitle = 'Selected Feature', highlightAction = 'Navigated by OpsPilot AI.') {
+  function executeNavigation(
+    route: string,
+    pageTitle = 'Selected Feature',
+    highlightAction = 'Navigated automatically by OpsPilot AI.',
+  ) {
     if (navTimerRef.current) clearTimeout(navTimerRef.current);
     setPendingMove(null);
     setArrivalHint({ route, pageTitle, highlightAction });
@@ -145,21 +167,20 @@ export default function AiAssistantPage() {
     setLoading(true);
 
     try {
-      const res = await api('/ai/ask', {
-        method: 'POST',
-        body: JSON.stringify({
-          question: q,
-          currentPage: '/ai-assistant',
-          history: nextHistory.slice(-6).map((m) => ({ role: m.role, content: m.content })),
-          openRouterKey: openRouterKey || undefined,
-          openRouterModel: openRouterModel || undefined,
-        }),
+      const res = await askAiCopilot({
+        question: q,
+        currentPage: '/ai-assistant',
+        history: nextHistory.slice(-6).map((m) => ({ role: m.role, content: m.content })),
+        openRouterKey: openRouterKey || undefined,
+        openRouterModel: openRouterModel || undefined,
       });
 
       const aiMsg: AiChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',
+        headline: res.headline,
         content: res.answer,
+        actionInsights: res.actionInsights,
         mode: res.mode,
         modelUsed: res.modelUsed,
         intent: res.intent,
@@ -176,7 +197,7 @@ export default function AiAssistantPage() {
 
       // Automatic Website Feature Navigation when user asks about a feature or asks to move!
       const nav = res.intent?.autoNavigate;
-      if (autoNavigate && nav?.shouldMove && nav.route && nav.route !== '/ai-assistant') {
+      if (autoNavRef.current && nav?.shouldMove && nav.route && nav.route !== '/ai-assistant') {
         const moveTarget = {
           route: nav.route,
           pageTitle: nav.pageTitle || nav.route,
@@ -185,12 +206,13 @@ export default function AiAssistantPage() {
         setPendingMove(moveTarget);
         navTimerRef.current = setTimeout(() => {
           executeNavigation(moveTarget.route, moveTarget.pageTitle, moveTarget.highlightAction);
-        }, nav.delayMs || 1600);
+        }, Math.min(1100, nav.delayMs || 850));
       }
     } catch (err: any) {
       const errMsg: AiChatMessage = {
         id: `err-${Date.now()}`,
         role: 'assistant',
+        headline: 'Connection Notice',
         content: `Error: ${err.message}`,
       };
       const updated = [...nextHistory, errMsg];
@@ -251,8 +273,8 @@ export default function AiAssistantPage() {
     setShowKeyModal(false);
     setKeySavedToast(
       openRouterKey
-        ? `OpenRouter LLM connected (${openRouterModel})!`
-        : 'Using built-in OpsPilot SQL + Generative UI Engine.',
+        ? `OpenRouter LLM + Rich Generative UI active (${openRouterModel})!`
+        : 'Using OpsPilot SQL + Generative UI + Auto-Move Engine.',
     );
     setTimeout(() => setKeySavedToast(''), 4000);
   }
@@ -280,7 +302,7 @@ export default function AiAssistantPage() {
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">AI Business Assistant</h1>
           <p className="text-xs text-slate-400 mt-1">
-            Live PostgreSQL Generative UI · Automatic Website Feature Navigation · OpenRouter LLM &amp; SOP RAG
+            Rich Generative UI Cards &amp; Charts · Automatic Website Navigation · OpenRouter LLM + Live PostgreSQL
           </p>
         </div>
 
@@ -291,6 +313,7 @@ export default function AiAssistantPage() {
             onClick={() => {
               const next = !autoNavigate;
               setAutoNavigate(next);
+              autoNavRef.current = next;
               saveAiSettings({ autoNavigate: next });
             }}
             className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all ${
@@ -298,7 +321,7 @@ export default function AiAssistantPage() {
                 ? 'bg-emerald-500/15 border-emerald-400/40 text-[#00df82]'
                 : 'ops-card text-slate-400 border-white/10'
             }`}
-            title="Automatically navigate to website modules when you ask about features"
+            title="Automatically navigate to website modules when you ask to open a page or perform an action"
           >
             <Compass size={14} />
             <span>Auto-Move: {autoNavigate ? 'ON' : 'OFF'}</span>
@@ -315,7 +338,7 @@ export default function AiAssistantPage() {
             }`}
           >
             <KeyRound size={14} className="text-[#00df82]" />
-            <span>{llmConnected ? 'OpenRouter LLM: Active' : 'Connect OpenRouter Key'}</span>
+            <span>{llmConnected ? 'OpenRouter + GenUI: Active' : 'Connect OpenRouter Key'}</span>
           </button>
 
           {/* Index SOP */}
@@ -355,14 +378,14 @@ export default function AiAssistantPage() {
         </div>
       )}
 
-      {/* Auto-Move Live Countdown Banner */}
+      {/* Auto-Move Live Teleport Banner */}
       {pendingMove && (
-        <div className="mb-4 px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-500/25 via-emerald-500/15 to-[#0b1727] border border-emerald-400/45 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-          <div className="flex items-center gap-2.5">
-            <Compass size={18} className="text-[#00df82] animate-spin" />
+        <div className="mb-4 px-4 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500/25 via-emerald-500/15 to-[#0b1727] border border-emerald-400/50 flex flex-wrap items-center justify-between gap-3 shadow-[0_10px_30px_rgba(0,223,130,0.18)]">
+          <div className="flex items-center gap-3">
+            <Compass size={19} className="text-[#00df82] animate-spin" />
             <div>
               <p className="text-xs font-extrabold text-white">
-                Website Feature Found — Moving automatically to {pendingMove.pageTitle} ({pendingMove.route})…
+                Auto-Navigating to {pendingMove.pageTitle} ({pendingMove.route})…
               </p>
               <p className="text-[11px] text-emerald-200/90">{pendingMove.highlightAction}</p>
             </div>
@@ -373,7 +396,7 @@ export default function AiAssistantPage() {
               onClick={cancelPendingMove}
               className="px-3 py-1.5 rounded-xl bg-black/40 hover:bg-black/60 border border-white/15 text-xs font-semibold text-slate-200"
             >
-              Stay in Chat
+              Stay Here
             </button>
             <button
               type="button"
@@ -389,12 +412,12 @@ export default function AiAssistantPage() {
         </div>
       )}
 
-      {/* 2-Column Split matching Reference Design */}
+      {/* 2-Column Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Left Column: 3D Robot Hero + Database & Auto-Move Starters + SOPs */}
         <div className="lg:col-span-4 flex flex-col gap-4">
           <div className="ops-card ops-card-glow rounded-2xl overflow-hidden flex flex-col justify-between">
-            <div className="relative h-60 w-full overflow-hidden bg-[#07131e]">
+            <div className="relative h-56 w-full overflow-hidden bg-[#07131e]">
               <img
                 src="/images/ai-robot.png"
                 alt="OpsPilot AI Assistant"
@@ -408,15 +431,15 @@ export default function AiAssistantPage() {
               />
               <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#07131e]/85 backdrop-blur-md border border-emerald-400/35 text-[11px] font-semibold text-[#00df82]">
                 <span className="h-2 w-2 rounded-full bg-[#00df82] animate-pulse" />
-                {llmConnected ? 'OpenRouter LLM + Live SQL' : 'Live SQL + GenUI Active'}
+                {llmConnected ? 'OpenRouter LLM + Rich GenUI' : 'Live SQL + Rich GenUI'}
               </div>
               <div className="absolute bottom-3 left-4 right-4">
                 <h2 className="text-sm font-bold text-white flex items-center gap-1.5">
                   <Sparkles size={14} className="text-[#00df82]" />
-                  Ask Database or Auto-Navigate
+                  Interactive Visual Data &amp; Auto-Navigation
                 </h2>
                 <p className="text-[11px] text-slate-300 mt-0.5">
-                  Renders live charts, tables &amp; approvals, or moves you straight to any website feature.
+                  Every answer renders interactive KPIs, cards, charts &amp; tables — or moves you directly to any screen.
                 </p>
               </div>
             </div>
@@ -424,7 +447,7 @@ export default function AiAssistantPage() {
             <div className="p-4 space-y-3">
               <div>
                 <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#00df82] flex items-center gap-1.5 mb-1.5">
-                  <Database size={12} /> Live Database Queries (GenUI)
+                  <Database size={12} /> Live Database Visual Cards
                 </p>
                 <div className="space-y-1.5">
                   {DB_PROMPTS.map((q) => (
@@ -442,7 +465,7 @@ export default function AiAssistantPage() {
 
               <div className="pt-2 border-t border-white/[0.06]">
                 <p className="text-[10.5px] font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5 mb-1.5">
-                  <Compass size={12} /> Website Feature Auto-Move
+                  <Compass size={12} /> Website Auto-Navigation
                 </p>
                 <div className="space-y-1.5">
                   {NAV_PROMPTS.map((q) => (
@@ -488,11 +511,11 @@ export default function AiAssistantPage() {
 
         {/* Right Column: Rich Generative UI Chat Workspace */}
         <div className="lg:col-span-8 ops-card rounded-2xl flex flex-col min-h-[650px] overflow-hidden">
-          <div ref={chatScrollRef} className="flex-1 p-5 sm:p-6 space-y-5 overflow-y-auto max-h-[590px]">
+          <div ref={chatScrollRef} className="flex-1 p-5 sm:p-6 space-y-5 overflow-y-auto max-h-[600px]">
             {messages.map((m) =>
               m.role === 'user' ? (
                 <div key={m.id} className="flex justify-end">
-                  <div className="max-w-lg px-4 py-3 rounded-2xl rounded-br-sm bg-gradient-to-r from-[#2563eb] to-[#1d4ed8] text-white text-sm font-medium shadow-lg">
+                  <div className="max-w-lg px-4 py-3 rounded-2xl rounded-br-sm bg-gradient-to-r from-[#2563eb] to-[#1d4ed8] text-white text-sm font-semibold shadow-lg">
                     {m.content}
                   </div>
                 </div>
@@ -501,18 +524,18 @@ export default function AiAssistantPage() {
                   <img
                     src="/images/ai-robot.png"
                     alt="AI"
-                    className="h-9 w-9 rounded-full object-cover border border-emerald-400/40 shrink-0 mt-0.5"
+                    className="h-9 w-9 rounded-full object-cover border border-emerald-400/45 shrink-0 mt-0.5 shadow-md"
                   />
-                  <div className="flex-1 min-w-0 rounded-2xl rounded-tl-sm bg-[#0f1c2e]/95 border border-white/[0.08] p-4 sm:p-5 space-y-3">
-                    {/* Telemetry & Intent Header Pill */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
+                  <div className="flex-1 min-w-0 rounded-2xl rounded-tl-sm bg-gradient-to-b from-[#102035] to-[#0b1626] border border-white/[0.10] p-4 sm:p-5 space-y-3.5 shadow-xl">
+                    {/* Executive Card Top Header */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.07]">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {m.intent?.category === 'WEB_NAVIGATION' || m.intent?.category === 'WEB_FEATURE_GUIDE' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-[10.5px] font-bold text-sky-300">
-                            <Compass size={11} /> Website Feature Intelligence
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 text-[10.5px] font-bold text-sky-300">
+                            <Compass size={11} /> Website Auto-Navigation
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10.5px] font-bold text-[#00df82]">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-bold text-[#00df82]">
                             <Database size={11} />
                             Live PostgreSQL
                             {m.intent?.tablesQueried?.length
@@ -521,9 +544,9 @@ export default function AiAssistantPage() {
                           </span>
                         )}
 
-                        {m.mode === 'openrouter-llm' && (
-                          <span className="px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/30 text-[10px] font-bold text-purple-300">
-                            LLM: {m.modelUsed || 'OpenRouter'}
+                        {m.mode?.includes('openrouter') && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/35 text-[10px] font-bold text-purple-300">
+                            OpenRouter · {m.modelUsed || 'LLM'}
                           </span>
                         )}
                       </div>
@@ -541,17 +564,39 @@ export default function AiAssistantPage() {
                           type="button"
                           onClick={() => copyMessage(m.id, m.content)}
                           className="p-1.5 rounded-lg hover:bg-white/[0.06] text-slate-400 hover:text-white"
-                          title="Copy answer"
+                          title="Copy summary"
                         >
                           {copiedId === m.id ? <Check size={13} className="text-[#00df82]" /> : <Copy size={13} />}
                         </button>
                       </div>
                     </div>
 
-                    {/* Natural Language Explanation */}
-                    <p className="text-sm text-slate-100 whitespace-pre-line leading-relaxed">{m.content}</p>
+                    {/* Structured Executive Brief Card (Never Raw Plain-Text Wall) */}
+                    <div className="rounded-xl bg-white/[0.03] border border-white/[0.07] border-l-2 border-l-[#00df82] px-4 py-3 space-y-2">
+                      {m.headline && (
+                        <h3 className="text-sm sm:text-base font-extrabold text-white tracking-tight flex items-center gap-2">
+                          <Sparkles size={14} className="text-[#00df82] shrink-0" />
+                          <span>{m.headline}</span>
+                        </h3>
+                      )}
+                      <p className="text-xs sm:text-[13px] text-slate-200 leading-relaxed">{m.content}</p>
 
-                    {/* Dynamic Generative UI Blocks (Charts, Tables, KPIs, Action Cards, Nav Cards) */}
+                      {m.actionInsights && m.actionInsights.length > 0 && (
+                        <div className="grid grid-cols-1 gap-1.5 pt-1.5">
+                          {m.actionInsights.map((ins, iIdx) => (
+                            <div
+                              key={iIdx}
+                              className="flex items-start gap-2 text-[11.5px] text-emerald-100/95 bg-emerald-500/[0.07] border border-emerald-400/20 rounded-lg px-2.5 py-1.5"
+                            >
+                              <CheckCircle2 size={13} className="text-[#00df82] shrink-0 mt-0.5" />
+                              <span>{ins}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Dynamic Generative UI Blocks (KPIs, Employee Cards, Inventory Gauges, Charts, Tables, Approvals, Nav Cards) */}
                     <AiRichBlocks
                       blocks={m.uiBlocks}
                       onNavigate={(route) =>
@@ -580,13 +625,13 @@ export default function AiAssistantPage() {
 
                     {/* Smart Suggested Follow-Ups */}
                     {m.suggestedFollowUps && m.suggestedFollowUps.length > 0 && (
-                      <div className="pt-2 flex flex-wrap gap-1.5">
+                      <div className="pt-1.5 flex flex-wrap gap-1.5">
                         {m.suggestedFollowUps.map((sug) => (
                           <button
                             key={sug}
                             type="button"
                             onClick={() => ask(sug)}
-                            className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-400/35 text-[11px] font-medium text-slate-300 hover:text-[#00df82] transition-colors"
+                            className="px-3 py-1.5 rounded-xl bg-white/[0.045] hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-400/35 text-[11px] font-semibold text-slate-200 hover:text-[#00df82] transition-colors"
                           >
                             {sug}
                           </button>
@@ -600,7 +645,7 @@ export default function AiAssistantPage() {
 
             {loading && (
               <div className="flex items-center gap-2.5 text-xs text-emerald-400 pl-12 animate-pulse">
-                <Sparkles size={15} /> Inspecting live PostgreSQL tables, website routes &amp; building Generative UI…
+                <Sparkles size={15} /> Building interactive Generative UI cards &amp; checking website routes…
               </div>
             )}
           </div>
@@ -611,7 +656,7 @@ export default function AiAssistantPage() {
               e.preventDefault();
               ask();
             }}
-            className="p-4 border-t border-white/[0.06] bg-[#091320]/80 flex items-center gap-2.5"
+            className="p-4 border-t border-white/[0.06] bg-[#091320]/85 flex items-center gap-2.5"
           >
             <button
               type="button"
@@ -630,7 +675,7 @@ export default function AiAssistantPage() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask any database question OR say 'Take me to inventory / settings / reports'..."
+              placeholder="Ask any company data question OR say 'Take me to inventory / employees / reports'..."
               className="flex-1 px-4 py-3 rounded-xl ops-input text-sm placeholder:text-slate-500"
             />
 
@@ -653,7 +698,7 @@ export default function AiAssistantPage() {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <KeyRound size={18} className="text-[#00df82]" />
-                Connect OpenRouter AI Key (Optional · Free Models Supported)
+                Connect OpenRouter AI Key (Rich UI + Auto-Move Active)
               </h2>
               <button onClick={() => setShowKeyModal(false)} className="text-slate-400 hover:text-white">
                 <X size={18} />
@@ -661,8 +706,7 @@ export default function AiAssistantPage() {
             </div>
 
             <p className="text-xs text-slate-300 leading-relaxed mb-4">
-              OpsPilot&apos;s built-in <strong>SQL + Generative UI + Auto-Navigation Engine</strong> works 100% free with
-              zero keys. Adding a free key from{' '}
+              Whether you use a free OpenRouter key from{' '}
               <a
                 href="https://openrouter.ai/keys"
                 target="_blank"
@@ -670,9 +714,9 @@ export default function AiAssistantPage() {
                 className="text-[#00df82] underline font-semibold"
               >
                 openrouter.ai/keys
-              </a>{' '}
-              additionally enables frontier LLMs (Llama 3.3 70B Free, Gemma 3 Free, DeepSeek V3 Free, GPT-4o) over your
-              live database!
+              </a>
+              , set <code className="text-emerald-300">OPENROUTER_API_KEY</code> on Vercel/Render, or leave it blank,
+              OpsPilot renders <strong>interactive KPI cards, charts, tables &amp; automatic page navigation</strong>.
             </p>
 
             <form onSubmit={handleSaveAiConfig} className="space-y-4 text-sm">
@@ -680,7 +724,7 @@ export default function AiAssistantPage() {
                 <label className="block text-xs text-slate-400 mb-1.5">OpenRouter API Key (`sk-or-v1-...`)</label>
                 <input
                   type="password"
-                  placeholder="sk-or-v1-... (leave blank to use built-in engine or server env)"
+                  placeholder="sk-or-v1-... (or leave blank to use server env / built-in engine)"
                   value={openRouterKey}
                   onChange={(e) => setOpenRouterKey(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl ops-input"
